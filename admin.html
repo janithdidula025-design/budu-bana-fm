@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="si"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>බුදු බණ FM admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+Sinhala:wght@500;800&display=swap">
+<style>
+body{margin:0;padding:1rem;min-height:100vh;box-sizing:border-box;color:#3a1608;font:500 16px/1.7 "Noto Serif Sinhala",serif;background:radial-gradient(circle at 50% 0,#a8321f,#3d0c12 70%) fixed}
+main{max-width:30rem;margin:1rem auto}
+header{text-align:center;color:#ffe9b8} .logo{width:6rem} h1{margin:0;font-size:2.4rem;font-weight:800;color:#ffd36b} header p{margin:.2rem 0 1rem}
+.box{background:#fff4d8;border-radius:1rem;padding:1rem;margin:1rem 0;border:3px solid #d9a441}
+input,button{font:inherit;width:100%;box-sizing:border-box;padding:.7rem;margin:.3rem 0;border-radius:.6rem;border:2px solid #b98a35}
+button{background:#f0a21c;color:#3a1608;font-weight:800;cursor:pointer}
+a{color:#ffd36b} footer{text-align:center}
+[hidden]{display:none}  li{margin:.6rem 0}
+</style></head><body><main>
+<header><svg class="logo" viewBox="-50 -50 100 100" role="img" aria-label="බුදු බණ FM logo" fill="none" stroke="#ffd36b" stroke-width="5"><circle r="44"/><circle r="31"/><circle r="8" fill="#ffd36b"/><path d="M0-44V44M-44 0H44M-31-31 31 31M31-31-31 31"/></svg><h1>බුදු බණ FM</h1><p>Admin</p></header>
+<div class="box" id="gate">
+  <input id="user" placeholder="Username" autocomplete="username">
+  <input id="pass" type="password" placeholder="Password" autocomplete="current-password">
+  <button id="login">Login</button>
+</div>
+<p id="msg" aria-live="polite" style="color:#ffe9b8"></p>
+<div id="panel" class="box" hidden>
+  <input id="file" type="file" accept="audio/mpeg">
+  <input id="title" placeholder="වැඩසටහනේ නම">
+  <label>Play වෙන වේලාව (හිස්ව තිබ්බොත් කලින් එකට පස්සේ)<input id="time" type="time"></label>
+  <button id="add">වැඩසටහන එකතු කරන්න</button>
+  
+  <ol id="list"></ol>
+  
+</div>
+<footer><a href="index.html">Radio එකට යන්න</a></footer>
+</main>
+<script>
+const API='PASTE_WEB_APP_URL_HERE'; // Apps Script Web app URL එක මෙතන දාන්න
+let list=[],auth={};
+const $=id=>document.getElementById(id),say=t=>$('msg').textContent=t;
+async function call(data){
+  if(!API.startsWith('https://'))throw new Error('admin.html එකේ Web app URL එක තාම දාලා නෑ.');
+  const r=await (await fetch(API,{method:'POST',body:JSON.stringify({...auth,...data})})).json();
+  if(r.error)throw new Error(r.error);
+  list=r.list;draw();
+}
+const b64=file=>new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result.split(',')[1]);f.onerror=no;f.readAsDataURL(file)});
+const seconds=file=>new Promise((ok,no)=>{const x=new Audio();x.onloadedmetadata=()=>ok(Math.floor(x.duration));x.onerror=()=>no(new Error('මේ file එක කියවන්න බෑ.'));x.src=URL.createObjectURL(file)});
+function draw(){
+  $('list').replaceChildren(...list.map(x=>{
+    const li=document.createElement('li'),b=document.createElement('button');
+    li.textContent=(x.time||'ඊළඟට')+' | '+x.title;b.textContent='අයින් කරන්න';
+    b.onclick=async()=>{b.disabled=true;try{await call({action:'remove',file:x.file});say('අයින් කළා.')}catch(e){say(e.message);b.disabled=false}};
+    li.append(b);return li;
+  }));
+}
+$('login').onclick=async()=>{
+  auth={user:$('user').value.trim(),pass:$('pass').value};say('Login වෙනවා…');
+  try{await call({action:'list'});$('gate').hidden=true;$('panel').hidden=false;say('Login වුණා.')}catch(e){say(e.message)}
+};
+$('add').onclick=async()=>{
+  const file=$('file').files[0];
+  if(!file)return say('MP3 file එකක් තෝරන්න.');
+  if(file.size>20e6)return say('File එක 20 MB ට වඩා අඩු වෙන්න ඕන.');
+  $('add').disabled=true;say('Upload වෙනවා… පොඩ්ඩක් ඉන්න.');
+  try{
+    await call({action:'add',title:$('title').value.trim()||file.name.replace(/\.mp3$/i,''),time:$('time').value,duration:await seconds(file),content:await b64(file)});
+    $('file').value=$('title').value=$('time').value='';say('Upload වුණා. විනාඩියක් දෙකකින් radio එකට එයි.');
+  }catch(e){say(e.message)}
+  $('add').disabled=false;
+};
+</script>
+</body></html>

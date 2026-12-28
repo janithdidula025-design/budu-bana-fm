@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="si"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>බුදු බණ FM</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#4a1216"><link rel="apple-touch-icon" href="icon-192.png">
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+Sinhala:wght@500;800&display=swap">
+<style>
+body{margin:0;min-height:100vh;color:#fff3da;font:500 15px/1.7 "Noto Serif Sinhala",serif;background:linear-gradient(#e8871e,#8e2a12 22rem,#2a0a10 40rem) #2a0a10}
+main{max-width:26rem;margin:auto;padding:1.2rem 1.2rem 8rem;text-align:center}
+h1{margin:0;font-size:1.9rem;font-weight:800} header p{margin:0;opacity:.85}
+.disc{width:13rem;height:13rem;margin:2rem auto;border-radius:50%;display:grid;place-items:center;background:repeating-radial-gradient(circle,#3a0f12 0 6px,#481417 6px 8px);border:6px solid #ffd36b;box-shadow:0 0 0 12px #ffd36b30,0 0 0 26px #ffd36b18}
+.disc img{width:8rem;border-radius:50%}
+.on .disc{animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 20px #ffd36b40,0 0 0 42px #ffd36b10}}
+.eq{display:flex;justify-content:center;align-items:end;gap:5px;height:2rem}
+.eq i{width:5px;height:6px;border-radius:3px;background:#ffd36b}
+.on .eq i{animation:eq .9s ease-in-out infinite alternate}
+.eq i:nth-child(2n){animation-delay:-.4s!important}.eq i:nth-child(3n){animation-delay:-.7s!important}
+@keyframes eq{to{height:2rem}}
+#now{font-size:1.15rem;font-weight:800;min-height:3.6rem}
+.bar{height:5px;border-radius:3px;background:#ffffff30;overflow:hidden} #fill{height:100%;width:0;background:#ffd36b}
+#time{font-size:.8rem;opacity:.75;min-height:1.4rem}
+section{text-align:left;margin-top:1.5rem;padding:1rem;border-radius:1.2rem;background:#ffffff12}
+h2{font-size:1.05rem;margin:0 0 .5rem;color:#ffd36b}
+ul{list-style:none;padding:0;margin:0} li{padding:.55rem .7rem;border-radius:.7rem} li.on{background:#ffd36b;color:#3a0f12;font-weight:800}
+.dock{position:fixed;left:0;right:0;bottom:0;padding:.8rem 1rem calc(.8rem + env(safe-area-inset-bottom));background:#2a0a10ee}
+button{font:800 1.1rem "Noto Serif Sinhala",serif;cursor:pointer;border:0;border-radius:3rem;padding:.8rem;width:100%;max-width:24rem;display:block;margin:auto;background:#ffd36b;color:#3a0f12}
+#install{margin-top:1rem;background:none;border:2px solid #ffd36b;color:#ffd36b} [hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head>
+<body><main>
+<header><h1>බුදු බණ FM</h1><p>දහම් හඬ, ඔබ සිටින තැනට</p></header>
+<div class="disc"><img src="icon-512.png" alt="බුදු බණ FM logo"></div>
+<div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<p id="now" aria-live="polite">Load වෙනවා…</p>
+<div class="bar"><div id="fill"></div></div><div id="time"></div>
+<audio id="au" preload="auto"></audio>
+<section><h2>වැඩසටහන් කාලසටහන</h2><ul id="list"></ul></section>
+<section><h2>බුදු බණ FM ගැන</h2>ධර්ම දේශනා, පිරිත් සහ බෞද්ධ වැඩසටහන් නියමිත වේලාවට ඇසිය හැකි අන්තර්ජාල ගුවන් විදුලියකි. වේලාවන් ශ්‍රී ලංකා වේලාවෙන්.</section>
+<button id="install" hidden>App එක install කරන්න</button>
+</main>
+<div class="dock"><button id="go">▶ Radio අහන්න</button></div>
+<script>
+let list=[],on=false,cur='';
+const $=id=>document.getElementById(id),au=$('au');
+const clock=()=>(Math.floor(Date.now()/1000)+19800)%86400;
+const hm=s=>new Date((s%86400)*1000).toISOString().slice(11,16);
+function timeline(){let end=0;return list.map(x=>{const start=x.time?x.time.split(':').reduce((h,m)=>h*3600+m*60):end;end=start+x.duration;return {...x,start}})}
+const current=()=>timeline().find(x=>(clock()-x.start+86400)%86400<x.duration);
+const pos=s=>(clock()-s.start+86400)%86400;
+const play=()=>au.play().catch(()=>$('now').textContent='Play වුණේ නෑ. Button එක ආයෙ ඔබන්න.');
+function tick(){
+  const s=current(),t=clock(),all=timeline();
+  $('list').replaceChildren(...all.map(x=>{const li=document.createElement('li');li.textContent=hm(x.start)+'  '+x.title;if(s&&s.start===x.start)li.className='on';return li}));
+  if(!s){
+    const n=all.sort((a,b)=>(a.start-t+86400)%86400-(b.start-t+86400)%86400)[0];
+    $('now').textContent=n?'ඊළඟ වැඩසටහන '+hm(n.start)+' ට: '+n.title:'තාම වැඩසටහන් දාලා නෑ.';
+    if(cur){au.pause();cur=''}return;
+  }
+  $('now').textContent='දැන් වාදනය වන්නේ: '+s.title;
+  if(!on)return;
+  if(cur!==s.file+s.start){
+    cur=s.file+s.start;au.src=s.file;
+    au.onloadedmetadata=()=>au.currentTime=pos(s);
+    play();
+    if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:s.title,artist:'බුදු බණ FM',artwork:[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]});
+  }else if(!au.paused&&au.readyState>2&&Math.abs(au.currentTime-pos(s))>8)au.currentTime=pos(s);
+}
+$('go').onclick=()=>{on=!on;cur='';if(!on)au.pause();$('go').textContent=on?'■ නවත්වන්න':'▶ Radio අහන්න';tick()};
+au.onended=tick;
+au.onerror=()=>{$('now').textContent='Audio එක තාම load වෙන්නේ නෑ. ටිකකින් ආයෙ උත්සාහ කරන්න.';cur=''};
+async function load(){
+  try{list=await (await fetch('schedule.json?'+Date.now())).json();localStorage.bbfm=JSON.stringify(list)}catch(e){}
+  tick();
+}
+try{list=JSON.parse(localStorage.bbfm||'[]')}catch(e){}
+load();setInterval(tick,1000);setInterval(load,60000);
+const mm=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+setInterval(()=>{const s=current();
+  document.body.classList.toggle('on',!au.paused);
+  $('fill').style.width=s?pos(s)/s.duration*100+'%':'0';
+  $('time').textContent=s?mm(pos(s))+' / '+mm(s.duration):'';
+},500);
+let ask;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('install').hidden=false});
+$('install').onclick=()=>{ask.prompt();$('install').hidden=true};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body></html>
