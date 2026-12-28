@@ -30,6 +30,9 @@ button{font:800 1.1rem "Noto Serif Sinhala",serif;cursor:pointer;border:0;border
 #ytbox{width:200px;height:200px;margin:2rem auto;border:4px solid #ffd36b;border-radius:1rem;overflow:hidden}
 #yt{display:block}
 main:has(#ytbox:not([hidden])) .disc{display:none}
+.vol{display:flex;align-items:center;gap:.7rem;margin:.5rem 0}
+.vol input{flex:1;accent-color:#ffd36b;height:2rem} #mute{width:3rem;padding:.3rem;margin:0}
+#pct{width:3rem;text-align:right}
 </style></head>
 <body><main>
 <header><h1>බුදු බණ FM</h1><p>දහම් හඬ, ඔබ සිටින තැනට</p></header>
@@ -38,6 +41,7 @@ main:has(#ytbox:not([hidden])) .disc{display:none}
 <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <p id="now" aria-live="polite">Load වෙනවා…</p>
 <div class="bar"><div id="fill"></div></div><div id="time"></div>
+<div class="vol"><button id="mute" aria-label="සද්දය නවත්වන්න">🔊</button><input id="vol" type="range" min="0" max="100" value="80" aria-label="සද්දය"><span id="pct">80%</span></div>
 <audio id="au" preload="auto"></audio>
 <section><h2>වැඩසටහන් කාලසටහන</h2><ul id="list"></ul></section>
 <section><h2>බුදු බණ FM ගැන</h2>ධර්ම දේශනා, පිරිත් සහ බෞද්ධ වැඩසටහන් නියමිත වේලාවට ඇසිය හැකි අන්තර්ජාල ගුවන් විදුලියකි. වේලාවන් ශ්‍රී ලංකා වේලාවෙන්.</section>
@@ -55,11 +59,11 @@ const pos=s=>(clock()-s.start+86400)%86400;
 const play=()=>au.play().catch(()=>$('now').textContent='Play වුණේ නෑ. Button එක ආයෙ ඔබන්න.');
 let yt,ytReady=false;
 function onYouTubeIframeAPIReady(){yt=new YT.Player('yt',{width:'100%',height:200,playerVars:{playsinline:1},events:{
-  onReady:()=>ytReady=true,onError:()=>$('now').textContent='මේ video එක මෙතන play කරන්න බෑ.'}})}
+  onReady:()=>{ytReady=true;setVol()},onError:()=>$('now').textContent='මේ video එක මෙතන play කරන්න බෑ.'}})}
 function stopYt(){$('ytbox').hidden=true;if(ytReady)yt.stopVideo()}
 function tick(){
   const s=current(),t=clock(),all=timeline();
-  $('list').replaceChildren(...all.map(x=>{const li=document.createElement('li');li.textContent=hm(x.start)+'  '+x.title;if(s&&s.start===x.start)li.className='on';return li}));
+  $('list').replaceChildren(...all.map(x=>{const li=document.createElement('li');li.textContent=hm(x.start)+' – '+hm(x.start+x.duration)+'  '+x.title+(s&&s.start===x.start?' (දැන්)':'')+(x.yt?' 📺':' 🎧');if(s&&s.start===x.start)li.className='on';return li}));
   if(!s){
     const n=all.sort((a,b)=>(a.start-t+86400)%86400-(b.start-t+86400)%86400)[0];
     $('now').textContent=n?'ඊළඟ වැඩසටහන '+hm(n.start)+' ට: '+n.title:'තාම වැඩසටහන් දාලා නෑ.';
@@ -98,6 +102,17 @@ setInterval(()=>{const s=current();
   $('fill').style.width=s?pos(s)/s.duration*100+'%':'0';
   $('time').textContent=s?mm(pos(s))+' / '+mm(s.duration):'';
 },500);
+let muted=false;
+function setVol(){
+  const v=+$('vol').value;au.volume=v/100;au.muted=muted;
+  if(ytReady){yt.setVolume(v);muted?yt.mute():yt.unMute()}
+  $('pct').textContent=muted?'0%':v+'%';$('mute').textContent=muted||!v?'🔇':'🔊';
+  try{localStorage.vol=v}catch(e){}
+}
+try{if(localStorage.vol)$('vol').value=localStorage.vol}catch(e){}
+$('vol').oninput=()=>{muted=false;setVol()};
+$('mute').onclick=()=>{muted=!muted;setVol()};
+setVol();
 let ask;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('install').hidden=false});
 $('install').onclick=()=>{ask.prompt();$('install').hidden=true};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
