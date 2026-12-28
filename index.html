@@ -27,15 +27,18 @@ ul{list-style:none;padding:0;margin:0} li{padding:.55rem .7rem;border-radius:.7r
 button{font:800 1.1rem "Noto Serif Sinhala",serif;cursor:pointer;border:0;border-radius:3rem;padding:.8rem;width:100%;max-width:24rem;display:block;margin:auto;background:#ffd36b;color:#3a0f12}
 #install{margin-top:1rem;background:none;border:2px solid #ffd36b;color:#ffd36b} [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+#ytbox{width:200px;height:200px;margin:2rem auto;border:4px solid #ffd36b;border-radius:1rem;overflow:hidden}
+#yt{display:block}
+main:has(#ytbox:not([hidden])) .disc{display:none}
 </style></head>
 <body><main>
 <header><h1>බුදු බණ FM</h1><p>දහම් හඬ, ඔබ සිටින තැනට</p></header>
 <div class="disc"><img src="icon-512.png" alt="බුදු බණ FM logo"></div>
+<div id="ytbox" hidden><div id="yt"></div></div>
 <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <p id="now" aria-live="polite">Load වෙනවා…</p>
 <div class="bar"><div id="fill"></div></div><div id="time"></div>
 <audio id="au" preload="auto"></audio>
-<div id="ytbox" hidden><div id="yt"></div></div>
 <section><h2>වැඩසටහන් කාලසටහන</h2><ul id="list"></ul></section>
 <section><h2>බුදු බණ FM ගැන</h2>ධර්ම දේශනා, පිරිත් සහ බෞද්ධ වැඩසටහන් නියමිත වේලාවට ඇසිය හැකි අන්තර්ජාල ගුවන් විදුලියකි. වේලාවන් ශ්‍රී ලංකා වේලාවෙන්.</section>
 <button id="install" hidden>App එක install කරන්න</button>
@@ -51,7 +54,7 @@ const current=()=>timeline().find(x=>(clock()-x.start+86400)%86400<x.duration);
 const pos=s=>(clock()-s.start+86400)%86400;
 const play=()=>au.play().catch(()=>$('now').textContent='Play වුණේ නෑ. Button එක ආයෙ ඔබන්න.');
 let yt,ytReady=false;
-function onYouTubeIframeAPIReady(){yt=new YT.Player('yt',{width:'100%',height:220,playerVars:{playsinline:1},events:{
+function onYouTubeIframeAPIReady(){yt=new YT.Player('yt',{width:'100%',height:200,playerVars:{playsinline:1},events:{
   onReady:()=>ytReady=true,onError:()=>$('now').textContent='මේ video එක මෙතන play කරන්න බෑ.'}})}
 function stopYt(){$('ytbox').hidden=true;if(ytReady)yt.stopVideo()}
 function tick(){
@@ -65,9 +68,10 @@ function tick(){
   $('now').textContent='දැන් වාදනය වන්නේ: '+s.title;
   if(!on)return;
   if(s.yt){
-    if(!ytReady)return;
     $('ytbox').hidden=false;
+    if(!ytReady)return;
     if(cur!==s.file+s.start){cur=s.file+s.start;au.pause();yt.loadVideoById({videoId:s.yt,startSeconds:pos(s)})}
+    else if([-1,5].includes(yt.getPlayerState()))$('now').textContent='Video එක උඩ තියෙන play button එක ඔබන්න.';
     else if(yt.getPlayerState()===1&&Math.abs(yt.getCurrentTime()-pos(s))>8)yt.seekTo(pos(s),true);
     return;
   }
