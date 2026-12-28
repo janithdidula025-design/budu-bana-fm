@@ -35,6 +35,7 @@ button{font:800 1.1rem "Noto Serif Sinhala",serif;cursor:pointer;border:0;border
 <p id="now" aria-live="polite">Load වෙනවා…</p>
 <div class="bar"><div id="fill"></div></div><div id="time"></div>
 <audio id="au" preload="auto"></audio>
+<div id="ytbox" hidden><div id="yt"></div></div>
 <section><h2>වැඩසටහන් කාලසටහන</h2><ul id="list"></ul></section>
 <section><h2>බුදු බණ FM ගැන</h2>ධර්ම දේශනා, පිරිත් සහ බෞද්ධ වැඩසටහන් නියමිත වේලාවට ඇසිය හැකි අන්තර්ජාල ගුවන් විදුලියකි. වේලාවන් ශ්‍රී ලංකා වේලාවෙන්.</section>
 <button id="install" hidden>App එක install කරන්න</button>
@@ -49,16 +50,28 @@ function timeline(){let end=0;return list.map(x=>{const start=x.time?x.time.spli
 const current=()=>timeline().find(x=>(clock()-x.start+86400)%86400<x.duration);
 const pos=s=>(clock()-s.start+86400)%86400;
 const play=()=>au.play().catch(()=>$('now').textContent='Play වුණේ නෑ. Button එක ආයෙ ඔබන්න.');
+let yt,ytReady=false;
+function onYouTubeIframeAPIReady(){yt=new YT.Player('yt',{width:'100%',height:220,playerVars:{playsinline:1},events:{
+  onReady:()=>ytReady=true,onError:()=>$('now').textContent='මේ video එක මෙතන play කරන්න බෑ.'}})}
+function stopYt(){$('ytbox').hidden=true;if(ytReady)yt.stopVideo()}
 function tick(){
   const s=current(),t=clock(),all=timeline();
   $('list').replaceChildren(...all.map(x=>{const li=document.createElement('li');li.textContent=hm(x.start)+'  '+x.title;if(s&&s.start===x.start)li.className='on';return li}));
   if(!s){
     const n=all.sort((a,b)=>(a.start-t+86400)%86400-(b.start-t+86400)%86400)[0];
     $('now').textContent=n?'ඊළඟ වැඩසටහන '+hm(n.start)+' ට: '+n.title:'තාම වැඩසටහන් දාලා නෑ.';
-    if(cur){au.pause();cur=''}return;
+    if(cur){au.pause();stopYt();cur=''}return;
   }
   $('now').textContent='දැන් වාදනය වන්නේ: '+s.title;
   if(!on)return;
+  if(s.yt){
+    if(!ytReady)return;
+    $('ytbox').hidden=false;
+    if(cur!==s.file+s.start){cur=s.file+s.start;au.pause();yt.loadVideoById({videoId:s.yt,startSeconds:pos(s)})}
+    else if(yt.getPlayerState()===1&&Math.abs(yt.getCurrentTime()-pos(s))>8)yt.seekTo(pos(s),true);
+    return;
+  }
+  if(!$('ytbox').hidden)stopYt();
   if(cur!==s.file+s.start){
     cur=s.file+s.start;au.src=s.file;
     au.onloadedmetadata=()=>au.currentTime=pos(s);
@@ -66,7 +79,7 @@ function tick(){
     if('mediaSession' in navigator)navigator.mediaSession.metadata=new MediaMetadata({title:s.title,artist:'බුදු බණ FM',artwork:[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]});
   }else if(!au.paused&&au.readyState>2&&Math.abs(au.currentTime-pos(s))>8)au.currentTime=pos(s);
 }
-$('go').onclick=()=>{on=!on;cur='';if(!on)au.pause();$('go').textContent=on?'■ නවත්වන්න':'▶ Radio අහන්න';tick()};
+$('go').onclick=()=>{on=!on;cur='';if(!on){au.pause();stopYt()}$('go').textContent=on?'■ නවත්වන්න':'▶ Radio අහන්න';tick()};
 au.onended=tick;
 au.onerror=()=>{$('now').textContent='Audio එක තාම load වෙන්නේ නෑ. ටිකකින් ආයෙ උත්සාහ කරන්න.';cur=''};
 async function load(){
@@ -77,7 +90,7 @@ try{list=JSON.parse(localStorage.bbfm||'[]')}catch(e){}
 load();setInterval(tick,1000);setInterval(load,60000);
 const mm=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
 setInterval(()=>{const s=current();
-  document.body.classList.toggle('on',!au.paused);
+  document.body.classList.toggle('on',!au.paused||(ytReady&&yt.getPlayerState()===1));
   $('fill').style.width=s?pos(s)/s.duration*100+'%':'0';
   $('time').textContent=s?mm(pos(s))+' / '+mm(s.duration):'';
 },500);
@@ -85,4 +98,5 @@ let ask;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('i
 $('install').onclick=()=>{ask.prompt();$('install').hidden=true};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
+<script src="https://www.youtube.com/iframe_api"></script>
 </body></html>
